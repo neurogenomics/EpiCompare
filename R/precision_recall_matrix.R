@@ -14,22 +14,31 @@ precision_recall_matrix <- function(peaklist,
                                     verbose=TRUE){
   
     messager("Genreating precision-recall matrix.",v=verbose)
-    overlap_list <- lapply(peaklist, function(mainfile){
-        lapply(peaklist, function(subfile){
-            # overlapping peaks
-            overlap <- IRanges::subsetByOverlaps(x = subfile, 
-                                                 ranges = mainfile)
-            # calculate percentage overlap
-            percent <- length(overlap)/length(subfile)*100
-            return(percent)
-        }) 
-    })
-    ### Create Matrix ###
-    overlap_matrix <- matrix(unlist(overlap_list),
-                             ncol = max(lengths(overlap_list)),
-                             byrow = FALSE, 
-                             dimnames = list(names(peaklist),
-                                             names(peaklist)))  
+    n <- length(peaklist)
+    nms <- names(peaklist)
+    lens <- lengths(peaklist)
+    overlap_matrix <- matrix(NA_real_,
+                             nrow = n,
+                             ncol = n,
+                             dimnames = list(nms, nms))
+    if (n > 0L) {
+        for (i in seq_len(n)) {
+            if (is.null(fill_diag)) {
+                hits_ii <- IRanges::findOverlaps(peaklist[[i]], peaklist[[i]])
+                overlap_matrix[i, i] <-
+                    length(unique(IRanges::from(hits_ii))) / lens[i] * 100
+            }
+            if (i < n) {
+                for (j in seq.int(i + 1L, n)) {
+                    hits <- IRanges::findOverlaps(peaklist[[i]], peaklist[[j]])
+                    overlap_matrix[i, j] <-
+                        length(unique(IRanges::from(hits))) / lens[i] * 100
+                    overlap_matrix[j, i] <-
+                        length(unique(IRanges::to(hits))) / lens[j] * 100
+                }
+            }
+        }
+    }
     #### Fill diagonal ####
     if(!is.null(fill_diag)){
         diag(overlap_matrix) <- fill_diag
