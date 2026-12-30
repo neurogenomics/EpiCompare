@@ -141,8 +141,15 @@ rebin_peaks <- function(peakfiles,
                  paste(formatC(dim(rebinned_peaks),big.mark = ","),
                        collapse = " x ")
         )
-        sparsity <- sum(rebinned_peaks == 0, na.rm = TRUE)/
-            (nrow(rebinned_peaks)*ncol(rebinned_peaks)) 
+        n_total <- as.numeric(nrow(rebinned_peaks)) *
+            as.numeric(ncol(rebinned_peaks))
+        n_zero <- if (methods::is(rebinned_peaks, "CsparseMatrix")) {
+            (n_total - length(rebinned_peaks@x)) +
+                sum(rebinned_peaks@x == 0, na.rm = TRUE)
+        } else {
+            sum(rebinned_peaks == 0, na.rm = TRUE)
+        }
+        sparsity <- n_zero / n_total 
         messager("Matrix sparsity:",round(sparsity,4))
     }
     return(rebinned_peaks)

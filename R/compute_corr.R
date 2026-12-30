@@ -88,18 +88,24 @@ compute_corr <- function(peakfiles,
     if(length(all_peaks)<=1)
       stop("Need more than one peak file to create correlation matrix.") 
     #### Re-bin data so comparisons made same regions ####
+    use_sparse <- !isTRUE(return_bins) &&
+        !startsWith(tolower(method), "k") &&
+        requireNamespace("Matrix", quietly = TRUE)
     gr_mat <- rebin_peaks(peakfiles = all_peaks, 
                           genome_build = genome_build, 
                           keep_chr = keep_chr,
                           drop_empty_chr = drop_empty_chr,
                           intensity_cols = intensity_cols,
                           bin_size = bin_size, 
-                          ## stats::cor can only take dense matrices.
-                          as_sparse = FALSE,
+                          as_sparse = use_sparse,
                           workers = workers)
     #### Run all pairwise correlations #####
     messager("Calculating correlation matrix.")
-    cor_mat <- stats::cor(gr_mat, method=method)
+    cor_mat <- if (use_sparse) {
+        sparse_cor(gr_mat, method = method)
+    } else {
+        stats::cor(gr_mat, method = method)
+    }
     #### Fill diagonal ####
     if(!is.null(fill_diag)) diag(cor_mat) <- fill_diag
     #### Report time ####
